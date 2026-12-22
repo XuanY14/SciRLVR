@@ -1,51 +1,60 @@
-# SciRLVR-265K
+[![SciRLVR-265K: A Dataset of Verifiable Multi-Hop Questions for Reinforcement Learning in Multimodal Scientific Reasoning](assets/cover.png)](assets/cover.png)
 
-**Multi-hop scientific reasoning from research papers**
+<p align="center">
+  <a href="https://huggingface.co/datasets/XuY14/SciRLVR-265K"><b>Hugging Face</b></a> &nbsp; · &nbsp;
+  <a href="https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/questions/test"><b>400-question test set</b></a> &nbsp; · &nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
+  <a href="#results">Results</a> &nbsp; · &nbsp;
+  <a href="#synthesis">Synthesis</a>
+</p>
 
-[Dataset](https://huggingface.co/datasets/XuY14/SciRLVR-265K) · [Training questions](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/questions/train) · [Test set](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/questions/test) · [Synthesis code](https://github.com/XuanY14/SciRLVR-265K) · [Figure credits](https://github.com/XuanY14/SciRLVR-265K/blob/main/assets/credits.md)
+**Which reaction pathway has the lower activation barrier?** A peak height is only half the calculation. The model must find the preceding intermediate on each pathway, subtract its energy, and relate the two barriers to the proposed mechanism.
 
-SciRLVR pairs scientific figures with questions about the evidence behind a research claim. Each set links intermediate observations to a main question, with a verifiable answer for each step.
+SciRLVR turns arguments like this into linked questions. Each intermediate answer has a key, so a training run can score individual steps as well as the final conclusion.
 
-| Split | Papers | Figures | Questions |
-|:--|--:|--:|--:|
-| Train | 6,281 | 13,078 | 265,785 |
-| Test | 400 | 400 | 400 |
+## Dataset
 
-The training split contains **39,116 question sets** across **13 disciplines**. Each test question comes from a different paper held out from training.
+The training set spans **13 disciplines** and draws on **6,281 papers**. It contains 226,669 supporting questions and 39,116 main questions. The 400 test questions come from 400 additional papers, one question per paper.
 
-[![Disciplinary composition and examples of scientific figures](assets/composition.png)](assets/composition.png)
+[![Question distribution and scientific figures across 13 disciplines](assets/composition.png)](assets/composition.png)
 
-## How the questions are built
+## Quick start
 
-The pipeline extracts visual observations and textual premises separately, links them into a multi-hop argument, and generates questions with answer keys. It supports single-choice, multiple-select, true/false and numerical answers.
-
-[![From the source paper to a verifiable question set](assets/method.png)](assets/method.png)
-
-## Worked example · Chemistry
-
-Which pathway has the lower activation barrier? The six supporting questions connect energy readings to the structures of the palladium complexes. The main question asks what the computed barriers imply about the competing pathways.
-
-[![Palladium reaction pathways, six inferences and the complete main question](assets/case.png)](assets/case.png)
-
-## Load the questions
+To inspect one complete question set, install `datasets` and run the following example. Streaming reads the first record without downloading the figure archives.
 
 ```python
 from datasets import load_dataset
 
-data = load_dataset("XuY14/SciRLVR-265K", "questions")
-train, test = data["train"], data["test"]
-print(test[0]["question"], test[0]["options"])
+sets = load_dataset("XuY14/SciRLVR-265K", "programs", split="train", streaming=True)
+record = next(iter(sets))
+print(record["image"], record["preamble"])
+for question in [*record["hops"], record]:
+    print(question["qid"], question["question"], question["options"])
+    print(question["answer_key"])
 ```
 
-| Configuration | Split | Contents |
-|:--|:--|:--|
-| `questions` (default) | `train`, `test` | Individual questions with `options` and `answer_key` |
-| `programs` | `train` | Complete sets with ordered supporting questions in `hops` |
-| `benchmark` | `test` | Original 400 questions with letter-based answers |
+[Load a test question with its image](https://huggingface.co/datasets/XuY14/SciRLVR-265K#open-a-test-example) · [Download all files](https://huggingface.co/datasets/XuY14/SciRLVR-265K/tree/main/data) · [Browse the training sets](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/programs/train)
 
-The default test split preserves the original question text, option order and correct choices. It maps A, B, … to `Q_A1`, `Q_A2`, … to match the training format. Use the [original benchmark](https://huggingface.co/datasets/XuY14/SciRLVR-265K/resolve/main/data/bench/bench.jsonl) for letter-based evaluation. The `image` field is a relative path. Download the figure archives separately.
+## Results
 
-## Synthesis code
+All three models improved in each of the 13 disciplines. At evaluation time the models saw the main question and its figure without the supporting questions.
+
+| Model | In-domain accuracy | Gain (pp) | External mean | Gain (pp) |
+|:--|--:|--:|--:|--:|
+| Qwen3-VL-4B-Instruct | 34.0 → **50.5** | +16.5 | 67.2 → **69.6** | +2.4 |
+| Qwen3-VL-8B-Instruct | 52.5 → **65.2** | +12.7 | 69.4 → **71.4** | +2.0 |
+| Gemma-3-4B-IT | 38.8 → **69.8** | +31.0 | 48.3 → **50.8** | +2.5 |
+
+Each row compares the same model before and after GSPO training on 16,384 inputs from SciRLVR. Scores are percentages. The external mean weights MMMU-Pro, MathVista, MathVerse, MMBench, ArXivQA, EMMA and RealWorldQA equally.
+
+## Synthesis
+
+[UniParser output and text processing](utils/) → [Evidence extraction](operators/) → [Question generation](prompts/) → [Pipeline](pipelines/figure_section_rl_pipeline.py)
+
+[![Five stages of question synthesis, from source paper to answer keys](assets/method.png)](assets/method.png)
+
+<details>
+<summary><strong>Run the pipeline on your own papers</strong></summary>
 
 This directory follows the DataFlow-DP layout. Pipelines, operators, prompts, and helpers live at the repo root. Run the scripts in `pipelines/` directly. Model calls use DataFlow API serving: `dataflow.serving.api_vlm_serving_openai.APIVLMServing_openai` and `dataflow.serving.APILLMServing_request`.
 
@@ -58,7 +67,7 @@ data/         input jsonl
 tools/        sampling and input jsonl builders
 ```
 
-## Stages
+### Stages
 
 0. Load each figure and its section text
 1. Figure admission filter
@@ -73,13 +82,13 @@ tools/        sampling and input jsonl builders
 
 The released data uses the default compiler: single choice, multi choice, true/false, and numeric fill. Each figure keeps at most 3 chains and 4 programs. Choice questions have at least 4 options.
 
-## Install
+### Install
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Run
+### Run
 
 ```bash
 export DF_API_KEY=...
@@ -95,3 +104,13 @@ PYTHONPATH=. python pipelines/figure_section_rl_pipeline.py \
 ```
 
 Each input jsonl row is one figure, with the same fields as `tools/sample_capfig_entries.py`. Sample Cap.Fig figure-caption directories with that script first. Stage models can be set separately with `--filter-model`, `--compile-model`, and the other model flags. The verifier model can also be set with `DF_VERIFY_MODEL_NAME`.
+
+</details>
+
+## Worked example
+
+In the chemistry example, the two barriers are **32.1 − 17.0 = 15.1** and **9.0 − 2.7 = 6.3 kcal/mol**. The main question asks what the lower barrier implies for the role of the dinuclear pathway. The cover illustrates the barrier heights schematically.
+
+[![Six linked inferences about competing reaction pathways and the main question](assets/case.png)](assets/case.png)
+
+[Figure sources and licenses](assets/credits.md) · [Data format](https://huggingface.co/datasets/XuY14/SciRLVR-265K/blob/main/data/README.md) · [Report an issue](https://github.com/XuanY14/SciRLVR-265K/issues)
