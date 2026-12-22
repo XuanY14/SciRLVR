@@ -1,0 +1,6 @@
+open-dataflow>=1.0.9
+pandas
+Pillow
+PyMuPDF
+openai
+requests
