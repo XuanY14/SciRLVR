@@ -1,4 +1,6 @@
-[![SciRLVR-265K: A Dataset of Verifiable Multi-Hop Questions for Reinforcement Learning in Multimodal Scientific Reasoning](assets/cover.png)](assets/cover.png)
+<h1 align="center">SciRLVR-265K</h1>
+
+<p align="center"><strong>A Dataset of Verifiable Multi-Hop Questions for<br>Reinforcement Learning in Multimodal Scientific Reasoning</strong></p>
 
 <p align="center">
   <a href="https://huggingface.co/datasets/XuY14/SciRLVR-265K"><b>Hugging Face</b></a> &nbsp; · &nbsp;
@@ -8,11 +10,9 @@
   <a href="#synthesis">Synthesis</a>
 </p>
 
-**Which reaction pathway has the lower activation barrier?** A peak height is only half the calculation. The model must find the preceding intermediate on each pathway, subtract its energy, and relate the two barriers to the proposed mechanism.
-
-SciRLVR turns arguments like this into linked questions. Each intermediate answer has a key, so a training run can score individual steps as well as the final conclusion.
-
 ## Dataset
+
+SciRLVR-265K pairs figures from research papers with the arguments scientists make about them. Each question set links observations and intermediate inferences to a main question. Every step has its own answer key for automatic scoring.
 
 The training set spans **13 disciplines** and draws on **6,281 papers**. It contains 226,669 supporting questions and 39,116 main questions. The 400 test questions come from 400 additional papers, one question per paper.
 
@@ -33,7 +33,7 @@ for question in [*record["hops"], record]:
     print(question["answer_key"])
 ```
 
-[Load a test question with its image](https://huggingface.co/datasets/XuY14/SciRLVR-265K#open-a-test-example) · [Download all files](https://huggingface.co/datasets/XuY14/SciRLVR-265K/tree/main/data) · [Browse the training sets](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/programs/train)
+[Load a test question with its image](https://huggingface.co/datasets/XuY14/SciRLVR-265K#load-a-test-question-and-its-figure) · [Download all files](https://huggingface.co/datasets/XuY14/SciRLVR-265K/tree/main/data) · [Browse the training sets](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/programs/train)
 
 ## Results
 
@@ -106,11 +106,5 @@ PYTHONPATH=. python pipelines/figure_section_rl_pipeline.py \
 Each input jsonl row is one figure, with the same fields as `tools/sample_capfig_entries.py`. Sample Cap.Fig figure-caption directories with that script first. Stage models can be set separately with `--filter-model`, `--compile-model`, and the other model flags. The verifier model can also be set with `DF_VERIFY_MODEL_NAME`.
 
 </details>
-
-## Worked example
-
-In the chemistry example, the two barriers are **32.1 − 17.0 = 15.1** and **9.0 − 2.7 = 6.3 kcal/mol**. The main question asks what the lower barrier implies for the role of the dinuclear pathway. The cover illustrates the barrier heights schematically.
-
-[![Six linked inferences about competing reaction pathways and the main question](assets/case.png)](assets/case.png)
 
 [Figure sources and licenses](assets/credits.md) · [Data format](https://huggingface.co/datasets/XuY14/SciRLVR-265K/blob/main/data/README.md) · [Report an issue](https://github.com/XuanY14/SciRLVR-265K/issues)
