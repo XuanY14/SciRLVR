@@ -1,4 +1,4 @@
-"""Locate UniParser-Tools checkout and put it on sys.path."""
+"""Locate UniParser-Tools and put it on sys.path."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry for caption-section extraction and section annotation."""
+"""CLI entry for PDF parse, caption-section extraction, and section annotation."""
 
 from __future__ import annotations
 
@@ -32,6 +32,12 @@ def main() -> None:
     p.add_argument("--no-skip-existing", action="store_true")
     p.add_argument("--no-copy-pdf", action="store_true")
     p.add_argument("--batch-size", type=int, default=100)
+    p.add_argument(
+        "--parse-pdfs",
+        action="store_true",
+        help="Run Step 01: parse PDFs with UniParser before caption extraction",
+    )
+    p.add_argument("--uniparser-host", default=None, help="UniParser host; default UNIPARSER_HOST or https://uniparser.dp.tech/")
     args = p.parse_args()
 
     pipe = CaptionSectionPipeline(
@@ -44,6 +50,8 @@ def main() -> None:
         caption_workers=args.workers,
         skip_existing=not args.no_skip_existing,
         copy_pdf=not args.no_copy_pdf,
+        parse_pdfs=args.parse_pdfs,
+        uniparser_host=args.uniparser_host,
     )
     pipe.compile()
     pipe.forward(batch_size=args.batch_size, resume_from_last=True)
