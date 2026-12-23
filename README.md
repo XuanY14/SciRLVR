@@ -1,4 +1,4 @@
-# SciRLVR-265K
+# SciRLVR
 
 [Dataset on Hugging Face](https://huggingface.co/datasets/XuY14/SciRLVR-265K) · [Test split](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/questions/test)
 
@@ -15,8 +15,8 @@ The [DataFlow](https://github.com/OpenDCAI/DataFlow) pipeline pairs each scienti
 ### Installation
 
 ```bash
-git clone https://github.com/XuanY14/SciRLVR-265K.git
-cd SciRLVR-265K
+git clone https://github.com/XuanY14/SciRLVR.git
+cd SciRLVR
 python -m pip install -r requirements.txt
 ```
 
