@@ -1,110 +1,51 @@
-<h1 align="center">SciRLVR-265K</h1>
+# SciRLVR-265K
 
-<p align="center"><strong>A Dataset of Verifiable Multi-Hop Questions for<br>Reinforcement Learning in Multimodal Scientific Reasoning</strong></p>
+## Overview
 
-<p align="center">
-  <a href="https://huggingface.co/datasets/XuY14/SciRLVR-265K"><b>Hugging Face</b></a> &nbsp; · &nbsp;
-  <a href="https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/questions/test"><b>400-question test set</b></a> &nbsp; · &nbsp;
-  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
-  <a href="#results">Results</a> &nbsp; · &nbsp;
-  <a href="#synthesis">Synthesis</a>
-</p>
+The [DataFlow](https://github.com/OpenDCAI/DataFlow) pipeline pairs each scientific figure with the passage that discusses it. It links visual observations to the authors' reasoning and generates a main question, supporting questions, and an answer key for each.
 
-## Dataset
+[![SciRLVR question synthesis pipeline](assets/method.png)](assets/method.png)
 
-SciRLVR-265K pairs figures from research papers with the arguments scientists make about them. Each question set links observations and intermediate inferences to a main question. Every step has its own answer key for automatic scoring.
+[Dataset on Hugging Face](https://huggingface.co/datasets/XuY14/SciRLVR-265K) · [Prompts](prompts/) · [Figure credits](assets/credits.md)
 
-The training set spans **13 disciplines** and draws on **6,281 papers**. It contains 226,669 supporting questions and 39,116 main questions. The 400 test questions come from 400 additional papers, one question per paper.
+## Usage
 
-[![Question distribution and scientific figures across 13 disciplines](assets/composition.png)](assets/composition.png)
-
-## Quick start
-
-To inspect one complete question set, install `datasets` and run the following example. Streaming reads the first record without downloading the figure archives.
-
-```python
-from datasets import load_dataset
-
-sets = load_dataset("XuY14/SciRLVR-265K", "programs", split="train", streaming=True)
-record = next(iter(sets))
-print(record["image"], record["preamble"])
-for question in [*record["hops"], record]:
-    print(question["qid"], question["question"], question["options"])
-    print(question["answer_key"])
-```
-
-[Load a test question with its image](https://huggingface.co/datasets/XuY14/SciRLVR-265K#load-a-test-question-and-its-figure) · [Download all files](https://huggingface.co/datasets/XuY14/SciRLVR-265K/tree/main/data) · [Browse the training sets](https://huggingface.co/datasets/XuY14/SciRLVR-265K/viewer/programs/train)
-
-## Results
-
-All three models improved in each of the 13 disciplines. At evaluation time the models saw the main question and its figure without the supporting questions.
-
-| Model | In-domain accuracy | Gain (pp) | External mean | Gain (pp) |
-|:--|--:|--:|--:|--:|
-| Qwen3-VL-4B-Instruct | 34.0 → **50.5** | +16.5 | 67.2 → **69.6** | +2.4 |
-| Qwen3-VL-8B-Instruct | 52.5 → **65.2** | +12.7 | 69.4 → **71.4** | +2.0 |
-| Gemma-3-4B-IT | 38.8 → **69.8** | +31.0 | 48.3 → **50.8** | +2.5 |
-
-Each row compares the same model before and after GSPO training on 16,384 inputs from SciRLVR. Scores are percentages. The external mean weights MMMU-Pro, MathVista, MathVerse, MMBench, ArXivQA, EMMA and RealWorldQA equally.
-
-## Synthesis
-
-[UniParser output and text processing](utils/) → [Evidence extraction](operators/) → [Question generation](prompts/) → [Pipeline](pipelines/figure_section_rl_pipeline.py)
-
-[![Five stages of question synthesis, from source paper to answer keys](assets/method.png)](assets/method.png)
-
-<details>
-<summary><strong>Run the pipeline on your own papers</strong></summary>
-
-This directory follows the DataFlow-DP layout. Pipelines, operators, prompts, and helpers live at the repo root. Run the scripts in `pipelines/` directly. Model calls use DataFlow API serving: `dataflow.serving.api_vlm_serving_openai.APIVLMServing_openai` and `dataflow.serving.APILLMServing_request`.
-
-```
-operators/    DataFlow operators
-pipelines/    BatchedPipelineABC pipelines
-prompts/      PromptABC prompts
-utils/        section splitting and UniParser path helpers
-data/         input jsonl
-tools/        sampling and input jsonl builders
-```
-
-### Stages
-
-0. Load each figure and its section text
-1. Figure admission filter
-2. Visual evidence
-3. Image reasoning chain
-4. Section reasoning assets
-5. Section reasoning chain
-6. Fuse into image-text reasoning chains
-7. Compile each chain into 1 main question and one question per step
-8. Answer verification. The example below skips this stage with `--no-verify`. Remove that flag and set `DF_VERIFY_MODEL_NAME` to enable it.
-9. Write `rl_dataset.jsonl`
-
-The released data uses the default compiler: single choice, multi choice, true/false, and numeric fill. Each figure keeps at most 3 chains and 4 programs. Choice questions have at least 4 options.
-
-### Install
+### Installation
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/XuanY14/SciRLVR-265K.git
+cd SciRLVR-265K
+python -m pip install -r requirements.txt
 ```
 
-### Run
+### Input
+
+Start with parsed papers. Each line of the input JSONL file describes one figure, including its image path, caption, and section text. For papers in the Cap.Fig format, [the sampler](tools/sample_capfig_entries.py) builds this file from a domain directory. For example, if your files are under `/path/to/figures/physics/`, run
 
 ```bash
-export DF_API_KEY=...
-export DF_API_URL=https://your-endpoint/v1
-export DF_MODEL_NAME=your-vlm-model
+python tools/sample_capfig_entries.py \
+  --image-caption-root /path/to/figures \
+  --domains physics --n 10 --out-dir ./data
+```
+
+### Question synthesis
+
+Set the endpoint and model names for an OpenAI-compatible API. The generation model must accept images.
+
+```bash
+export DF_API_URL="https://your-endpoint/v1"
+export DF_API_KEY="your-api-key"
+export DF_MODEL_NAME="your-generation-model"
+export DF_VERIFY_MODEL_NAME="your-verification-model"
+
 PYTHONPATH=. python pipelines/figure_section_rl_pipeline.py \
-  --entry ./data/reasoning_input.jsonl \
-  --output ./outputs/reasoning_rl \
-  --cache ./cache_reasoning_rl \
-  --api-url "$DF_API_URL" \
-  --compile-model "$DF_MODEL_NAME" \
-  --no-verify
+  --entry ./data/physics_10_reasoning.jsonl \
+  --output ./outputs/physics \
+  --cache ./cache/physics
 ```
 
-Each input jsonl row is one figure, with the same fields as `tools/sample_capfig_entries.py`. Sample Cap.Fig figure-caption directories with that script first. Stage models can be set separately with `--filter-model`, `--compile-model`, and the other model flags. The verifier model can also be set with `DF_VERIFY_MODEL_NAME`.
+To skip answer verification, add `--no-verify`. Use a fresh cache directory when changing models or settings.
 
-</details>
+### Output
 
-[Figure sources and licenses](assets/credits.md) · [Data format](https://huggingface.co/datasets/XuY14/SciRLVR-265K/blob/main/data/README.md) · [Report an issue](https://github.com/XuanY14/SciRLVR-265K/issues)
+Under `outputs/physics/`, `rl_dataset.jsonl` contains one row per question. Use `figures_with_programs.jsonl` to inspect complete question sets and `summary.json` to check how many examples passed each stage.
